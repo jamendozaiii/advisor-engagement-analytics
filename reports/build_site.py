@@ -51,7 +51,8 @@ CHARTJS = "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.j
 
 
 NAV = [("index.html", "Client portfolio"), ("content.html", "Content & campaigns"),
-       ("compliance.html", "Compliance operations")]
+       ("compliance.html", "Compliance operations"),
+       ("dbt-docs/index.html", "Data model & lineage")]
 
 
 def page(title: str, body: str, charts: bool = False, root: str = "") -> str:
@@ -60,7 +61,7 @@ def page(title: str, body: str, charts: bool = False, root: str = "") -> str:
     body = f'<p class="note">{nav}</p>' + body
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{html.escape(title)}</title><style>{CSS}</style>{script}</head>
+<title>{html.escape(title)}</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f5d8a'/%3E%3Cpath d='M46 14c-14 2-24 12-28 30l-4 8 8-4c3-7 8-12 14-15-5 1-9 4-12 8 3-12 11-20 22-27z' fill='%23fff'/%3E%3C/svg%3E"><style>{CSS}</style>{script}</head>
 <body><main>{body}
 <footer>Quillmark is a fictional company; all data is synthetic.
 Built with Python, DuckDB and dbt — <a href="https://github.com/jamendozaiii/advisor-engagement-analytics">source on GitHub</a>.</footer>

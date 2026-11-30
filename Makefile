@@ -14,6 +14,8 @@ docs:   ## Generate and serve dbt documentation (lineage graph)
 
 site:   ## Build the static report site into site/
 	python reports/build_site.py --warehouse warehouse/quillmark.duckdb --out site
+	cd transform && dbt docs generate --profiles-dir . --static
+	mkdir -p site/dbt-docs && cp transform/target/static_index.html site/dbt-docs/index.html
 
 all: data load transform site
 

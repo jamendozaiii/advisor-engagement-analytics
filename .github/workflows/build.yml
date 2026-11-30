@@ -36,8 +36,8 @@ jobs:
       - name: Check source freshness
         run: cd transform && dbt source freshness --profiles-dir .
 
-      - name: Build report site
-        run: python reports/build_site.py --warehouse warehouse/quillmark.duckdb --out site
+      - name: Build report site + dbt docs (lineage)
+        run: make site
 
       - name: Upload site for GitHub Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

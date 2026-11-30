@@ -8,6 +8,7 @@ This is the deep-dive path. The [main README](../README.md) is the plain-English
 | [Source data](source-data.md) | The simulated source systems and the messiness built into them |
 | [Metric dictionary](metric-dictionary.md) | Governed definitions for every reported metric |
 | [Data model](data-model.md) | Star schema, grains, and the tests that protect them |
+| [Live dbt docs & lineage graph](https://jamendozaiii.github.io/advisor-engagement-analytics/dbt-docs/) | Every model, column and test, browsable; click the lineage icon to see the full DAG |
 | [Design decisions](design-decisions.md) | The choices behind the build and their trade-offs |
 
 ## Run it yourself
