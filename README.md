@@ -12,19 +12,23 @@ Financial firms want their advisors active online — posting on LinkedIn, runni
 
 | Question a business leader asks | Where it's answered |
 |---|---|
-| *Are our advisors actually using the platform, and is it growing?* | Adoption & Engagement dashboard |
-| *Which campaigns and content themes build the most presence?* | Content & Campaign Performance dashboard |
-| *Is compliance review keeping up, or slowing advisors down?* | Compliance Review dashboard |
-| *What value did a client get from us this year?* | Client Business Review report |
-| *Which clients are at risk at renewal?* | Renewal Risk view |
+| *Are our advisors actually using the platform, and is it growing?* | Client Portfolio + each Business Review |
+| *Which campaigns and content themes build the most presence?* | Content & Campaign Performance |
+| *Is compliance review keeping up, or slowing advisors down?* | Compliance Operations |
+| *What value did a client get from us this year?* | Client Business Review (one per client) |
+| *Which clients are at risk at renewal?* | Client Portfolio (renewal-health flag) |
 
 Every number on those pages comes from **one set of governed metric definitions**, so "active advisor" means the same thing everywhere. See the [Metric Dictionary](docs/metric-dictionary.md).
 
 ## Dashboards
 
-**▶ [Open the live client portfolio](https://jamendozaiii.github.io/advisor-engagement-analytics/)**: every client's year-over-year health with a renewal-risk flag. Click any client for its **Business Review**: KPI tiles, adoption trend, content and compliance breakdowns, and plain-English takeaways.
+**▶ [Open the live client portfolio](https://jamendozaiii.github.io/advisor-engagement-analytics/)**: every client's year-over-year health with a renewal-risk flag. Click any client for its **Business Review**: KPI tiles, adoption trend, content and compliance breakdowns, and plain-English takeaways. Cross-client pages cover **Content & Campaigns** and **Compliance Operations**.
 
-*Screenshots coming soon.*
+| Client Business Review | Content & Campaign Performance |
+|---|---|
+| ![Business review](docs/img/business-review.png) | ![Content performance](docs/img/content.png) |
+| **Client Portfolio** | **Compliance Operations** |
+| ![Client portfolio](docs/img/portfolio.png) | ![Compliance operations](docs/img/compliance.png) |
 
 ## Skills demonstrated
 

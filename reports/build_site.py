@@ -50,8 +50,14 @@ footer{margin-top:48px;color:var(--muted);font-size:13px}
 CHARTJS = "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
 
 
-def page(title: str, body: str, charts: bool = False) -> str:
+NAV = [("index.html", "Client portfolio"), ("content.html", "Content & campaigns"),
+       ("compliance.html", "Compliance operations")]
+
+
+def page(title: str, body: str, charts: bool = False, root: str = "") -> str:
     script = f'<script src="{CHARTJS}"></script>' if charts else ""
+    nav = " · ".join(f'<a href="{root}{href}">{label}</a>' for href, label in NAV)
+    body = f'<p class="note">{nav}</p>' + body
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)}</title><style>{CSS}</style>{script}</head>
@@ -155,9 +161,14 @@ def build_review(con, firm, out_dir):
         d = (cur["utilisation"] - prev["utilisation"]) * 100
         word = "grew" if d > 0 else "fell"
         insights.append(f"Seat utilisation {word} {abs(d):.1f} points to {pct(cur['utilisation'])}.")
-    if themes:
-        insights.append(f"<b>{html.escape(themes[0][0])}</b> content earned the highest engagement rate "
-                        f"({pct(themes[0][2])}); <b>{html.escape(themes[-1][0])}</b> the lowest. "
+    lib = [t for t in themes if t[0] != "Advisor-original"]
+    orig = next((t for t in themes if t[0] == "Advisor-original"), None)
+    if orig and lib and orig[2] > lib[0][2]:
+        insights.append(f"Advisors' own posts out-engaged library content ({pct(orig[2])} vs "
+                        f"{pct(lib[0][2])} for the best library theme) — worth coaching more advisors to post in their own words.")
+    if lib:
+        insights.append(f"Of the library themes, <b>{html.escape(lib[0][0])}</b> earned the highest engagement rate "
+                        f"({pct(lib[0][2])}) and <b>{html.escape(lib[-1][0])}</b> the lowest ({pct(lib[-1][2])}). "
                         "Feature the top theme in next quarter's campaigns.")
     if cur["sla"] is not None and cur["sla"] < 0.75:
         insights.append(f"Only {pct(cur['sla'])} of manual reviews met the 24-hour target. "
@@ -195,7 +206,6 @@ def build_review(con, firm, out_dir):
     })
 
     body = f"""
-<p class="note"><a href="../index.html">← All clients</a></p>
 <h1>{html.escape(firm['firm_name'])} — Business Review</h1>
 <p class="sub">{html.escape(firm['segment'])} · {firm['current_tier']} tier · {num(firm['current_contracted_seats'])} seats ·
 Oct 2025 – Sep 2026 compared with Oct 2024 – Sep 2025</p>
@@ -236,8 +246,164 @@ new Chart(document.getElementById('sla'), {{type:'bar', data:{{labels:d.labels, 
   options:{{responsive:true, plugins:{{legend:{{display:false}}}}, scales:{{y:{{min:0, max:100}}}}}}}});
 </script>"""
     (out_dir / "review").mkdir(parents=True, exist_ok=True)
-    (out_dir / "review" / f"{fid}.html").write_text(page(f"{firm['firm_name']} — Business Review", body, charts=True))
+    (out_dir / "review" / f"{fid}.html").write_text(page(f"{firm['firm_name']} — Business Review", body, charts=True, root="../"))
     return cur, prev
+
+
+CHART_JS_HELPERS = """
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+Chart.defaults.color = css('--muted'); Chart.defaults.borderColor = css('--line');
+const PALETTE = ['--accent', '--good', '--warn', '--bad', '--muted'].map(css);
+"""
+
+
+def table(headers, rows, fmts):
+    head = "".join(f'<th class="{c}">{h}</th>' for h, (c, _) in zip(headers, fmts))
+    body = "".join("<tr>" + "".join(f'<td class="{c}">{f(v)}</td>' for (c, f), v in zip(fmts, r)) + "</tr>"
+                   for r in rows)
+    return f"<table><tr>{head}</tr>{body}</table>"
+
+
+def build_content(con, out):
+    themes = con.execute("""
+        select coalesce(content_theme, 'Advisor-original (own words)'), count(*),
+               sum(reactions + comments + shares) / sum(impressions), sum(clicks) / sum(impressions)
+        from marts.fct_posts where published_at between ? and ?
+        group by 1 order by 3 desc""", list(CUR)).fetchall()
+    channels = con.execute("""
+        select channel, count(*), sum(impressions) / count(*),
+               sum(reactions + comments + shares) / sum(impressions), sum(clicks) / sum(impressions)
+        from marts.fct_posts where published_at between ? and ? group by 1 order by 2 desc""", list(CUR)).fetchall()
+    camp = con.execute("""
+        select is_campaign_post, sum(clicks) / sum(impressions), sum(reactions + comments + shares) / sum(impressions)
+        from marts.fct_posts where published_at between ? and ? group by 1""", list(CUR)).fetchall()
+    camp = {k: (ctr, er) for k, ctr, er in camp}
+    campaigns = con.execute("""
+        select c.campaign_name, f.firm_name, count(p.post_id), count(distinct p.advisor_id),
+               sum(p.reactions + p.comments + p.shares) / nullif(sum(p.impressions), 0)
+        from marts.fct_posts p
+        join marts.dim_campaigns c using (campaign_id)
+        join marts.dim_firms f on f.firm_id = c.firm_id
+        where p.published_at between ? and ?
+        group by all order by 4 desc limit 10""", list(CUR)).fetchall()
+    trend = con.execute("""
+        select strftime(month_start, '%b %Y'),
+               sum(posts_published - library_posts_published), sum(library_posts_published)
+        from marts.metrics_firm_monthly group by month_start order by month_start""").fetchall()
+
+    orig = themes[0] if themes and themes[0][0].startswith("Advisor") else None
+    lift = (camp[True][0] / camp[False][0] - 1) if True in camp and False in camp else None
+    insights = []
+    if orig:
+        insights.append(f"Posts in advisors' own words earn the highest engagement ({pct(orig[2])}) — "
+                        "but every one needs manual compliance review. Coaching advisors on compliant "
+                        "personal posts is the biggest presence lever.")
+    lib = [t for t in themes if not t[0].startswith("Advisor")]
+    if lib:
+        insights.append(f"Among library themes, <b>{html.escape(lib[0][0])}</b> leads ({pct(lib[0][2])}) "
+                        f"and <b>{html.escape(lib[-1][0])}</b> trails ({pct(lib[-1][2])}). "
+                        "Rebalance the library toward what audiences respond to.")
+    if lift is not None:
+        insights.append(f"Campaign posts get {lift*100:.0f}% higher click-through than non-campaign posts.")
+
+    body = f"""
+<h1>Content &amp; Campaign Performance</h1>
+<p class="sub">All clients · Oct 2025 – Sep 2026 · what builds advisors' online presence</p>
+<h2>Key takeaways</h2>
+<div class="card"><ul class="insights">{''.join(f'<li>{i}</li>' for i in insights)}</ul></div>
+<h2>Engagement by content theme</h2>
+<div class="card"><canvas id="themes"></canvas></div>
+<h2>Channels</h2>
+<div class="card" style="overflow-x:auto">{table(["Channel", "Posts", "Avg. impressions", "Engagement rate", "Click-through"], channels,
+    [("", html.escape), ("num", num), ("num", num), ("num", pct), ("num", pct)])}</div>
+<h2>Top campaigns by advisor participation</h2>
+<div class="card" style="overflow-x:auto">{table(["Campaign", "Client", "Posts", "Advisors", "Engagement rate"], campaigns,
+    [("", html.escape), ("", html.escape), ("num", num), ("num", num), ("num", pct)])}</div>
+<h2>Where posts come from</h2>
+<div class="card"><canvas id="source"></canvas>
+<p class="note">Library = third-party or firm-curated content, usually pre-approved.</p></div>
+<script>{CHART_JS_HELPERS}
+const t = {json.dumps([[r[0], round(r[2] * 100, 2)] for r in themes])};
+new Chart(document.getElementById('themes'), {{type:'bar', data:{{labels:t.map(r=>r[0]), datasets:[
+  {{label:'Engagement rate %', data:t.map(r=>r[1]), backgroundColor:t.map((r,i)=>i===0?PALETTE[1]:PALETTE[0])}}]}},
+  options:{{indexAxis:'y', plugins:{{legend:{{display:false}}}}}}}});
+const s = {json.dumps([[r[0], r[1], r[2]] for r in trend])};
+new Chart(document.getElementById('source'), {{type:'bar', data:{{labels:s.map(r=>r[0]), datasets:[
+  {{label:'Advisor-original', data:s.map(r=>r[1]), backgroundColor:PALETTE[1]}},
+  {{label:'Library', data:s.map(r=>r[2]), backgroundColor:PALETTE[0]}}]}},
+  options:{{scales:{{x:{{stacked:true}}, y:{{stacked:true}}}}}}}});
+</script>"""
+    (out / "content.html").write_text(page("Content & Campaign Performance", body, charts=True))
+    print("  content.html")
+
+
+def build_compliance(con, out):
+    monthly = con.execute("""
+        select strftime(month_start, '%b %Y'), sum(manual_reviews), sum(auto_approvals),
+               100.0 * sum(manual_reviews_within_sla) / nullif(sum(manual_reviews), 0)
+        from marts.metrics_firm_monthly group by month_start order by month_start""").fetchall()
+    by_day = con.execute("""
+        select strftime(submitted_at, '%A'), dayofweek(submitted_at) as d,
+               median(review_turnaround_hours), avg(is_within_sla::int)
+        from marts.fct_posts where review_type = 'manual' and reviewed_at between ? and ?
+        group by 1, 2 order by (d + 6) % 7""", list(CUR)).fetchall()
+    firms = con.execute("""
+        select f.firm_name, count(*), median(p.review_turnaround_hours), avg(p.is_within_sla::int),
+               avg((p.review_decision = 'rejected')::int)
+        from marts.fct_posts p join marts.dim_firms f using (firm_id)
+        where p.review_type = 'manual' and p.reviewed_at between ? and ?
+        group by 1 order by 4""", list(CUR)).fetchall()
+    flags = con.execute("""
+        select flag_reason, count(*), 100.0 * count(*) / sum(count(*)) over ()
+        from marts.fct_posts where flag_reason is not null and reviewed_at between ? and ?
+        group by 1 order by 2 desc""", list(CUR)).fetchall()
+
+    wk = [r for r in by_day if r[1] in (0, 6)]
+    wd = [r for r in by_day if r[1] not in (0, 6)]
+    insights = []
+    if wk and wd:
+        insights.append(f"Weekend submissions wait a median {sum(r[2] for r in wk)/len(wk):.0f} hours vs "
+                        f"{sum(r[2] for r in wd)/len(wd):.0f} on weekdays. Light weekend coverage or "
+                        "scheduled posting would close most of the SLA gap.")
+    if firms:
+        lo, hi = firms[0], firms[-1]
+        if hi[3] - lo[3] > 0.15:
+            insights.append(f"Review speed varies widely by client: {html.escape(hi[0])} meets the 24-hour target "
+                            f"{pct(hi[3])} of the time vs {pct(lo[3])} at {html.escape(lo[0])}.")
+        else:
+            insights.append(f"Every client meets the 24-hour target between {pct(lo[3])} and {pct(hi[3])} of the time — "
+                            "the SLA gap is about <i>when</i> posts are submitted, not which review team handles them.")
+    if flags:
+        insights.append(f"<b>{html.escape(flags[0][0])}</b> drives {flags[0][2]:.0f}% of all flags — "
+                        "a single training topic with the biggest payoff.")
+
+    body = f"""
+<h1>Compliance Operations</h1>
+<p class="sub">All clients · Oct 2025 – Sep 2026 · is review keeping up with advisor activity?</p>
+<h2>Key takeaways</h2>
+<div class="card"><ul class="insights">{''.join(f'<li>{i}</li>' for i in insights)}</ul></div>
+<h2>Review volume and SLA</h2>
+<div class="card"><canvas id="vol"></canvas>
+<p class="note">Bars: reviews decided per month. Line: share of manual reviews decided within 24 hours.</p></div>
+<div class="two">
+<div><h2>By day submitted</h2><div class="card">{table(["Day", "Median hours", "Within 24h"], [(r[0], r[2], r[3]) for r in by_day],
+    [("", html.escape), ("num", lambda v: f"{v:.1f}"), ("num", pct)])}</div></div>
+<div><h2>Flag reasons</h2><div class="card">{table(["Reason", "Posts", "Share"], flags,
+    [("", html.escape), ("num", num), ("num", lambda v: f"{v:.0f}%")])}</div></div>
+</div>
+<h2>By client</h2>
+<div class="card" style="overflow-x:auto">{table(["Client", "Manual reviews", "Median hours", "Within 24h", "Rejection rate"], firms,
+    [("", html.escape), ("num", num), ("num", lambda v: f"{v:.1f}"), ("num", pct), ("num", pct)])}</div>
+<script>{CHART_JS_HELPERS}
+const m = {json.dumps([[r[0], r[1], r[2], round(r[3] or 0, 1)] for r in monthly])};
+new Chart(document.getElementById('vol'), {{data:{{labels:m.map(r=>r[0]), datasets:[
+  {{type:'bar', label:'Manual reviews', data:m.map(r=>r[1]), backgroundColor:PALETTE[2], stack:'v', yAxisID:'y'}},
+  {{type:'bar', label:'Auto-approved', data:m.map(r=>r[2]), backgroundColor:PALETTE[0], stack:'v', yAxisID:'y'}},
+  {{type:'line', label:'% within 24h', data:m.map(r=>r[3]), borderColor:PALETTE[3], yAxisID:'y1', tension:.25}}]}},
+  options:{{scales:{{x:{{stacked:true}}, y:{{stacked:true}}, y1:{{position:'right', min:0, max:100, grid:{{drawOnChartArea:false}}}}}}}}}});
+</script>"""
+    (out / "compliance.html").write_text(page("Compliance Operations", body, charts=True))
+    print("  compliance.html")
 
 
 def main(warehouse: Path, out: Path) -> None:
@@ -277,6 +443,8 @@ Click a client for its business review.</p>"""
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(page("Quillmark — Client Portfolio", body))
     print(f"  index.html  ({len(rows)} clients)")
+    build_content(con, out)
+    build_compliance(con, out)
 
 
 if __name__ == "__main__":

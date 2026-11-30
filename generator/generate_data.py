@@ -442,14 +442,26 @@ def gen_posts_and_reviews(firms, advisors, campaigns, content, rng):
         rng.lognormal([reach_mu[c] for c in pub.channel], 0.7) * (0.7 + 0.3 * np.sqrt(act))
     ).astype(int)
     camp_boost = np.where(pub.campaign_id.notna(), 1.25, 1.0)
-    ctr = np.clip(rng.beta(2, 120, len(pub)) * camp_boost, 0, 0.3)
+    # Content resonance: some themes engage far better than others, and
+    # advisor-original posts (personal voice) engage best of all — the
+    # trade-off being that they need manual compliance review.
+    theme_lift = {
+        "Retirement Planning": 1.30, "Market Volatility": 1.15, "Community & Events": 1.40,
+        "Women & Wealth": 1.20, "Tax Season": 1.00, "Year-End Planning": 0.95,
+        "Estate Planning": 0.85, "College Savings": 0.80, "Medicare & Health": 0.90,
+        "Firm News": 0.60,
+    }
+    theme = pub.content_id.map(content.set_index("content_id")["theme"])
+    lift = theme.map(theme_lift).fillna(1.55).values          # NaN theme = advisor-original
+    eng_mult = camp_boost * lift
+    ctr = np.clip(rng.beta(2, 120, len(pub)) * eng_mult, 0, 0.3)
     metrics = pd.DataFrame({
         "post_id": pub.post_id.values,
         "impressions": impressions,
         "clicks": rng.binomial(impressions, ctr),
-        "reactions": rng.binomial(impressions, np.clip(rng.beta(2, 60, len(pub)), 0, 1)),
-        "comments": rng.binomial(impressions, np.clip(rng.beta(1, 600, len(pub)), 0, 1)),
-        "shares": rng.binomial(impressions, np.clip(rng.beta(1, 900, len(pub)), 0, 1)),
+        "reactions": rng.binomial(impressions, np.clip(rng.beta(2, 60, len(pub)) * eng_mult, 0, 1)),
+        "comments": rng.binomial(impressions, np.clip(rng.beta(1, 600, len(pub)) * eng_mult, 0, 1)),
+        "shares": rng.binomial(impressions, np.clip(rng.beta(1, 900, len(pub)) * eng_mult, 0, 1)),
         "captured_at": EXTRACT_TS.strftime("%Y-%m-%dT%H:%M:%SZ"),
     })
     return posts, reviews, metrics
