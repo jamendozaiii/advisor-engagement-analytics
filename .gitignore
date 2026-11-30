@@ -1,0 +1,19 @@
+# Generated data — reproducible from the seeded generator
+data/
+warehouse/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# dbt
+target/
+dbt_packages/
+logs/
+
+# Editors / OS
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,25 @@
+# Technical guide
+
+This is the deep-dive path. The [main README](../README.md) is the plain-English overview.
+
+| Page | What's in it |
+|---|---|
+| [Architecture](architecture.md) | Pipeline layers, tool choices and why |
+| [Source data](source-data.md) | The simulated source systems and the messiness built into them |
+| [Metric dictionary](metric-dictionary.md) | Governed definitions for every reported metric |
+| Data model | *Coming with the dbt marts* |
+| Design decisions | *Coming as the build progresses* |
+
+## Run it yourself
+
+Requires Python 3.11+.
+
+```bash
+git clone https://github.com/jamendozaiii/advisor-engagement-analytics
+cd advisor-engagement-analytics
+pip install -r requirements.txt
+make data        # generate synthetic source exports  -> data/raw/
+make load        # land them in DuckDB, untouched      -> warehouse/quillmark.duckdb
+```
+
+The generator is seeded (`--seed 42`), so every run produces identical data.
