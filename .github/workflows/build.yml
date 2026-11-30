@@ -36,6 +36,9 @@ jobs:
       - name: Check source freshness
         run: cd transform && dbt source freshness --profiles-dir .
 
+      - name: Incremental model idempotency check
+        run: make incremental
+
       - name: Semantic layer — validate & reconcile with governed table
         run: make semantic
 

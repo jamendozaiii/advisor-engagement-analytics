@@ -63,8 +63,14 @@ Each decision below is written as the problem, the choice, and the trade-off. Th
 **Choice.** The same definitions are expressed in the [dbt Semantic Layer](../transform/models/semantic/_semantic_layer.yml) (MetricFlow). A [reconciliation check](../pipelines/reconcile_semantic_layer.py) runs in CI and fails the build if the semantic layer and the governed table ever disagree.
 **What it caught.** The first version counted compliance reviews by *submission* date; the dictionary says *decision* date. Quarterly SLA rates were off by up to 0.2 points, small enough that nobody would have noticed on a dashboard. The check flagged it, and both now attribute reviews to the decision date and posts to the publish date.
 
+### 11. Incremental posts model with a late-arriving-data lookback
+
+**Problem.** `fct_posts` is the largest table and grows every day. Rebuilding all history on each run gets slower and costs more as volume grows.
+**Choice.** The model is incremental: each run reprocesses only posts created in the last 14 days and merges them on `post_id`. The lookback exists because facts arrive late. A Friday post may be reviewed Monday, and its engagement keeps climbing for days.
+**Proof.** A CI check re-runs the model incrementally on top of a full build and fails if the row count or content checksum changes.
+**Trade-off.** Anything that changes after 14 days (rare here) needs a scheduled `--full-refresh`.
+
 ## What I'd do next
 
 - Point a BI tool or an AI assistant at the semantic layer so people can ask questions in plain language, limited to governed metrics.
-- Make the posts model incremental (process only new rows) once volumes grow.
 - Add a predictive renewal-risk model once there's renewal outcome data.
