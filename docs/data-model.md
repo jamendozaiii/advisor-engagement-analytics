@@ -36,7 +36,7 @@ erDiagram
 
 ## Tests that protect the model
 
-89 automated checks run on every build, including:
+69 data tests run on every build (plus a semantic-layer reconciliation), including:
 
 | Test | What it catches |
 |---|---|
