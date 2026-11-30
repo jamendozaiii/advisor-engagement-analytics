@@ -1,0 +1,126 @@
+version: 2
+
+models:
+  - name: stg_crm__accounts
+    description: One row per client firm. `is_internal` flags the QA sandbox, which marts exclude.
+    columns:
+      - name: firm_id
+        data_tests: [unique, not_null]
+      - name: segment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Wirehouse", "Regional Broker-Dealer", "Independent RIA Network", "Insurance & Annuities", "Internal"]
+
+  - name: stg_crm__contract_changes
+    description: One row per contract event. Source for the SCD Type 2 contract dimension.
+    columns:
+      - name: contract_change_id
+        data_tests: [unique, not_null]
+      - name: firm_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_crm__accounts')
+                field: firm_id
+      - name: tier
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Essentials", "Professional", "Enterprise"]
+
+  - name: stg_platform__advisors
+    description: One row per advisor seat. `region` is 'Unknown' when the source left it blank.
+    columns:
+      - name: advisor_id
+        data_tests: [unique, not_null]
+      - name: firm_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_crm__accounts')
+                field: firm_id
+
+  - name: stg_platform__campaigns
+    columns:
+      - name: campaign_id
+        data_tests: [unique, not_null]
+
+  - name: stg_platform__content_library
+    columns:
+      - name: content_id
+        data_tests: [unique, not_null]
+      - name: content_source
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Third-party library", "Firm-curated"]
+
+  - name: stg_platform__posts
+    description: One row per submitted post, de-duplicated, channel standardised, timestamps in UTC.
+    columns:
+      - name: post_id
+        data_tests: [unique, not_null]
+      - name: advisor_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_platform__advisors')
+                field: advisor_id
+      - name: channel
+        description: Standardised — the raw export has casing and whitespace drift.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["LinkedIn", "Facebook", "X", "Instagram"]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["published", "rejected", "returned_for_edits", "pending_review"]
+
+  - name: stg_platform__post_metrics
+    columns:
+      - name: post_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_platform__posts')
+                field: post_id
+
+  - name: stg_platform__client_messages
+    columns:
+      - name: message_id
+        data_tests: [unique, not_null]
+
+  - name: stg_platform__leads
+    columns:
+      - name: lead_id
+        data_tests: [unique, not_null]
+
+  - name: stg_compliance__review_events
+    description: One row per compliance review. Timestamps normalised from mixed offsets to UTC.
+    columns:
+      - name: review_id
+        data_tests: [unique, not_null]
+      - name: post_id
+        data_tests:
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_platform__posts')
+                field: post_id
+      - name: review_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["auto", "manual"]
+      - name: decision
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["approved", "rejected", "returned_for_edits", "pending"]

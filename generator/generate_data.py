@@ -207,36 +207,63 @@ def gen_firms(rng: np.random.Generator) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def gen_advisors(firms: pd.DataFrame, contracts: pd.DataFrame,
                  rng: np.random.Generator, fake: Faker) -> pd.DataFrame:
+    """Roster follows the contract: firms fill most of their seats, add
+    advisors after an expansion and lose advisors around a contraction."""
     rows = []
-    latest_seats = contracts.groupby("account_id")["contracted_seats"].max()
+
+    def new_advisor(firm, hired, onboard_from):
+        activated = None
+        if rng.random() > 0.12:  # ~12% never activate
+            activated = onboard_from + timedelta(days=int(rng.gamma(2.0, 20)))
+        departed = None
+        if rng.random() < 0.06:  # background attrition
+            departed = onboard_from + timedelta(days=int(rng.integers(120, 1400)))
+        return {
+            "advisor_id": None, "account_id": firm.account_id, "full_name": fake.name(),
+            "role": rng.choice(ROLES, p=[0.55, 0.2, 0.15, 0.1])
+            if firm.segment != "Insurance & Annuities"
+            else rng.choice(ROLES, p=[0.2, 0.05, 0.7, 0.05]),
+            "region": None if rng.random() < 0.03 else rng.choice(REGIONS),
+            "hired_date": hired, "platform_activated_date": activated,
+            "departed_date": departed,
+            "_activity": rng.lognormal(mean=0.0, sigma=0.9),  # hidden propensity
+        }
+
     for _, f in firms.iterrows():
-        n = int(latest_seats[f.account_id] * rng.uniform(0.85, 1.05))
-        for _ in range(n):
-            hired = f.contract_start_date - timedelta(days=int(rng.integers(-500, 3000)))
-            onboard_from = max(hired, f.contract_start_date)
-            activated = None
-            if rng.random() > 0.14:  # ~14% never activate
-                activated = onboard_from + timedelta(days=int(rng.gamma(2.0, 20)))
-            departed = None
-            if rng.random() < 0.12:
-                departed = onboard_from + timedelta(days=int(rng.integers(90, 1400)))
-            rows.append({
-                "advisor_id": None,
-                "account_id": f.account_id,
-                "full_name": fake.name(),
-                "role": rng.choice(ROLES, p=[0.55, 0.2, 0.15, 0.1])
-                if f.segment != "Insurance & Annuities"
-                else rng.choice(ROLES, p=[0.2, 0.05, 0.7, 0.05]),
-                "region": None if rng.random() < 0.03 else rng.choice(REGIONS),
-                "hired_date": hired,
-                "platform_activated_date": activated,
-                "departed_date": departed if departed and departed <= WINDOW_END else None,
-                # hidden propensity, not exported
-                "_activity": rng.lognormal(mean=0.0, sigma=0.9),
-            })
+        versions = contracts[contracts.account_id == f.account_id].reset_index(drop=True)
+        roster = []
+        for i, v in versions.iterrows():
+            change_day = pd.Timestamp(v.changed_at).date()
+            if i == 0:
+                for _ in range(int(v.contracted_seats * rng.uniform(0.88, 0.98))):
+                    hired = f.contract_start_date - timedelta(days=int(rng.integers(-200, 3000)))
+                    roster.append(new_advisor(f, hired, max(hired, f.contract_start_date)))
+                continue
+            delta = v.contracted_seats - versions.contracted_seats[i - 1]
+            if delta > 0:    # expansion: new advisors onboard in the following months
+                for _ in range(int(delta * rng.uniform(0.85, 1.0))):
+                    hired = change_day + timedelta(days=int(rng.integers(0, 120)))
+                    roster.append(new_advisor(f, hired, hired))
+            elif delta < 0:  # contraction: advisors leave around the renewal
+                current = [r for r in roster
+                           if r["departed_date"] is None or r["departed_date"] > change_day]
+                k = min(len(current), int(-delta * rng.uniform(0.85, 1.0)))
+                for j in rng.choice(len(current), k, replace=False):
+                    current[j]["departed_date"] = change_day - timedelta(days=int(rng.integers(0, 60)))
+        rows.extend(roster)
+
     adv = pd.DataFrame(rows)
+    adv["departed_date"] = [d if d is not None and d <= WINDOW_END else None for d in adv.departed_date]
     adv["advisor_id"] = uid("adv", len(adv), rng)
     return adv
+
+
+def engaged_prob(activity: np.ndarray, traj: np.ndarray, month_index: int) -> np.ndarray:
+    """Chance an activated advisor is active in a given month. Depends on the
+    advisor's own propensity and on the firm's adoption trajectory."""
+    base = 0.45 + 0.2 * np.minimum(activity, 1.5) / 1.5
+    factor = np.array([trajectory_factor(t, month_index) for t in traj])
+    return np.clip(base * factor, 0.05, 0.95)
 
 
 def gen_campaigns(firms: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
@@ -312,9 +339,9 @@ def gen_posts_and_reviews(firms, advisors, campaigns, content, rng):
         if active.empty:
             continue
         seasonal = 1.15 if m.month in (1, 2, 3, 11, 12) else 1.0  # tax/year-end
-        rate = (active._activity.values * 3.2 * seasonal
-                * np.array([trajectory_factor(firm_traj[a], m_i) for a in active.account_id]))
-        counts = rng.poisson(rate)
+        traj = firm_traj.reindex(active.account_id).values
+        engaged = rng.random(len(active)) < engaged_prob(active._activity.values, traj, m_i)
+        counts = engaged * np.maximum(1, rng.poisson(active._activity.values * 2.5 * seasonal))
         n = counts.sum()
         if n == 0:
             continue
@@ -429,14 +456,17 @@ def gen_posts_and_reviews(firms, advisors, campaigns, content, rng):
 
 
 def gen_messages(firms, advisors, rng):
+    firm_traj = firms.set_index("account_id")["_trajectory"]
     texting = firms[firms.modules.str.contains("texting")].account_id
     adv = advisors[advisors.account_id.isin(texting) & advisors.platform_activated_date.notna()]
     frames = []
-    for m in month_starts(WINDOW_START, WINDOW_END):
+    for m_i, m in enumerate(month_starts(WINDOW_START, WINDOW_END)):
         m_end = m + timedelta(days=days_in_month(m) - 1)
         a = adv[(adv.platform_activated_date <= m_end)
                 & (adv.departed_date.isna() | (adv.departed_date >= m))]
-        counts = rng.poisson(a._activity.values * 2.2)
+        traj = firm_traj.reindex(a.account_id).values
+        engaged = rng.random(len(a)) < engaged_prob(a._activity.values, traj, m_i)
+        counts = engaged * np.maximum(1, rng.poisson(a._activity.values * 2.2))
         idx = np.repeat(np.arange(len(a)), counts)
         k = len(idx)
         if k == 0:

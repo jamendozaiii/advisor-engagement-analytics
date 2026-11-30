@@ -1,0 +1,10 @@
+# Local profile: everything runs against a single DuckDB file.
+# To run on Snowflake / BigQuery instead, add an output here — the models
+# themselves don't change (see docs/architecture.md).
+quillmark:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('QUILLMARK_WAREHOUSE', '../warehouse/quillmark.duckdb') }}"
+      threads: 4

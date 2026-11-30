@@ -1,0 +1,33 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Source exports landed untouched by pipelines/load_raw.py. Every column
+      is text; typing and cleaning happen in staging.
+    schema: raw
+    loaded_at_field: _loaded_at
+    freshness:
+      warn_after: {count: 1, period: day}
+      error_after: {count: 7, period: day}
+    tables:
+      - name: crm__accounts
+        description: Client firms (accounts) from the CRM, including one internal QA account.
+      - name: crm__contract_changes
+        description: Contract event log — new contracts, renewals, expansions, contractions.
+      - name: platform__advisors
+        description: Advisor seats on the engagement platform.
+      - name: platform__campaigns
+        description: Firm-run content campaigns.
+      - name: platform__content_library
+        description: Shareable content — third-party library and firm-curated items.
+      - name: platform__posts
+        description: Social posts submitted by advisors. Contains duplicate rows from a re-sent export batch.
+      - name: platform__post_metrics
+        description: Engagement snapshot per published post, captured at extract time.
+      - name: platform__client_messages
+        description: Advisor ↔ client text messages (firms with the texting module only).
+      - name: platform__leads
+        description: Leads attributed to an advisor and source channel.
+      - name: compliance__review_events
+        description: One compliance review per submitted post.

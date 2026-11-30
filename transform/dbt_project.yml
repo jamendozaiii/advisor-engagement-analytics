@@ -1,0 +1,31 @@
+name: quillmark
+version: "1.0.0"
+config-version: 2
+profile: quillmark
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Reporting window covered by the synthetic data
+  window_start: "2024-10-01"
+  window_end: "2026-09-30"
+  # Operational target for manual compliance reviews (a project assumption)
+  review_sla_hours: 24
+  # Internal accounts that must never appear in client reporting
+  internal_account_ids: ["ACC-0001"]
+
+models:
+  quillmark:
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts

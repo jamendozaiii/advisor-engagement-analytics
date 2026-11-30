@@ -8,18 +8,19 @@ All data is produced by [`generator/generate_data.py`](../generator/generate_dat
 |---|---|---|
 | `raw.crm__accounts` | One row per client firm (incl. one internal test account) | 15 |
 | `raw.crm__contract_changes` | One row per contract event (new, renewal, expansion, contraction) | ~60 |
-| `raw.platform__advisors` | One row per advisor seat | ~3,300 |
-| `raw.platform__campaigns` | One row per firm marketing campaign | ~130 |
-| `raw.platform__content_library` | One row per shareable content item | ~570 |
-| `raw.platform__posts` | One row per social post submitted | ~280,000 |
-| `raw.platform__post_metrics` | Engagement snapshot per published post | ~260,000 |
-| `raw.platform__client_messages` | One row per client text message | ~130,000 |
-| `raw.platform__leads` | One row per lead attributed to an advisor | ~6,400 |
-| `raw.compliance__review_events` | One row per compliance review of a post | ~280,000 |
+| `raw.platform__advisors` | One row per advisor seat | ~3,100 |
+| `raw.platform__campaigns` | One row per firm marketing campaign | ~140 |
+| `raw.platform__content_library` | One row per shareable content item | ~530 |
+| `raw.platform__posts` | One row per social post submitted | ~128,000 |
+| `raw.platform__post_metrics` | Engagement snapshot per published post | ~119,000 |
+| `raw.platform__client_messages` | One row per client text message | ~79,000 |
+| `raw.platform__leads` | One row per lead attributed to an advisor | ~2,900 |
+| `raw.compliance__review_events` | One row per compliance review of a post | ~128,000 |
 
 ## Built-in patterns (so the analysis has something to find)
 
-- **Firm trajectories.** Some firms grow adoption over time, some stay flat and some decline. Declining firms also cut seats at renewal, which feeds the renewal-risk view.
+- **Firm trajectories.** Some firms grow adoption over time, some stay flat and some decline. Growing firms add seats (and new advisors) at renewal; declining firms cut seats and lose advisors, which feeds the renewal-risk view.
+- **Roster follows the contract.** Firms fill most, not all, of their contracted seats, so seat utilisation stays realistic.
 - **Two review paths.** Pre-approved library content is auto-approved in seconds. Advisor-original content goes to manual review, which takes hours, varies by firm and runs longer for weekend submissions.
 - **Seasonality.** Posting rises during tax season and year-end.
 - **Campaign lift.** Posts that are part of a campaign get slightly higher click-through.
