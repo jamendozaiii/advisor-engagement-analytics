@@ -26,6 +26,8 @@ Every number on those pages comes from **one set of governed metric definitions*
 
 **▶ [Open the live client portfolio](https://jamendozaiii.github.io/advisor-engagement-analytics/)**: every client's year-over-year health with a renewal-risk flag. Click any client for its **Business Review**: KPI tiles, adoption trend, content and compliance breakdowns, and plain-English takeaways. Cross-client pages cover **Adoption**, **Content & Campaigns** and **Compliance Operations**.
 
+**📓 [Analysis notebook: why are some clients losing seat utilisation?](analysis/utilisation-drivers.ipynb)** It decomposes the drop into activation vs. engagement, stress-tests a tempting correlation, and ends with recommendations.
+
 | Client Business Review | Content & Campaign Performance |
 |---|---|
 | ![Business review](docs/img/business-review.png) | ![Content performance](docs/img/content.png) |
@@ -36,11 +38,11 @@ Every number on those pages comes from **one set of governed metric definitions*
 
 ## Skills demonstrated
 
-**Analytics:** KPI design · business reviews · adoption, content and compliance analytics · data storytelling
+**Analytics:** KPI design · business reviews · adoption, content and compliance analytics · cohort analysis · metric decomposition · hypothesis testing · data storytelling
 
 **Engineering:** SQL · Python · dbt · dbt Semantic Layer (MetricFlow) · data modeling (star schema, slowly changing dimensions) · incremental models · ELT pipelines · data testing · CI/CD
 
-**Tools:** dbt Core · DuckDB · Python · GitHub Actions · GitHub Pages
+**Tools:** dbt Core · DuckDB · Python (pandas, matplotlib, Jupyter) · GitHub Actions · GitHub Pages
 
 ## How it works (in one picture)
 
@@ -62,7 +64,8 @@ Source systems  ──►  Load  ──►  Warehouse  ──►  Transform & te
 | Incremental fact model with late-arriving-data handling | ✅ Done |
 | BI-ready extracts + Tableau Public build guide | ✅ Done |
 | Automated runs (CI on every push) | ✅ Done |
-| Tableau Public dashboard | 🔜 Planned |
+| Analysis notebook: what drives falling utilisation (Python) | ✅ Done |
+| BI tool version (Tableau / Power BI) | Optional — extracts and guide ready |
 
 ---
 
