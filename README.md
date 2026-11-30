@@ -14,7 +14,7 @@ Financial firms want their advisors active online — posting on LinkedIn, runni
 
 | Question a business leader asks | Where it's answered |
 |---|---|
-| *Are our advisors actually using the platform, and is it growing?* | Client Portfolio + each Business Review |
+| *Are our advisors actually using the platform, and do they stick with it?* | Adoption (seat funnel, cohort retention) |
 | *Which campaigns and content themes build the most presence?* | Content & Campaign Performance |
 | *Is compliance review keeping up, or slowing advisors down?* | Compliance Operations |
 | *What value did a client get from us this year?* | Client Business Review (one per client) |
@@ -24,13 +24,15 @@ Every number on those pages comes from **one set of governed metric definitions*
 
 ## Dashboards
 
-**▶ [Open the live client portfolio](https://jamendozaiii.github.io/advisor-engagement-analytics/)**: every client's year-over-year health with a renewal-risk flag. Click any client for its **Business Review**: KPI tiles, adoption trend, content and compliance breakdowns, and plain-English takeaways. Cross-client pages cover **Content & Campaigns** and **Compliance Operations**.
+**▶ [Open the live client portfolio](https://jamendozaiii.github.io/advisor-engagement-analytics/)**: every client's year-over-year health with a renewal-risk flag. Click any client for its **Business Review**: KPI tiles, adoption trend, content and compliance breakdowns, and plain-English takeaways. Cross-client pages cover **Adoption**, **Content & Campaigns** and **Compliance Operations**.
 
 | Client Business Review | Content & Campaign Performance |
 |---|---|
 | ![Business review](docs/img/business-review.png) | ![Content performance](docs/img/content.png) |
 | **Client Portfolio** | **Compliance Operations** |
 | ![Client portfolio](docs/img/portfolio.png) | ![Compliance operations](docs/img/compliance.png) |
+| **Adoption: cohort retention** | |
+| ![Adoption](docs/img/adoption.png) | |
 
 ## Skills demonstrated
 

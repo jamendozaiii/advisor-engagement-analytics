@@ -50,7 +50,7 @@ footer{margin-top:48px;color:var(--muted);font-size:13px}
 CHARTJS = "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
 
 
-NAV = [("index.html", "Client portfolio"), ("content.html", "Content & campaigns"),
+NAV = [("index.html", "Client portfolio"), ("adoption.html", "Adoption"), ("content.html", "Content & campaigns"),
        ("compliance.html", "Compliance operations"),
        ("dbt-docs/index.html", "Data model & lineage")]
 
@@ -338,6 +338,84 @@ new Chart(document.getElementById('source'), {{type:'bar', data:{{labels:s.map(r
     print("  content.html")
 
 
+def build_adoption(con, out):
+    ks = [0, 1, 2, 3, 6, 9, 12]
+    cohorts = con.execute(f"""
+        with a as (
+            select advisor_id, date_trunc('quarter', activated_date) as cohort, activated_date
+            from marts.dim_advisors where activated_date between date '2024-10-01' and date '2026-06-30'
+        ),
+        m as (
+            select a.cohort, f.advisor_id, f.is_active,
+                   date_diff('month', date_trunc('month', a.activated_date), f.month_start) as k
+            from marts.fct_advisor_monthly_activity f join a using (advisor_id)
+        )
+        select strftime(cohort, '%Y') || ' Q' || quarter(cohort), count(distinct advisor_id),
+               {", ".join(f"avg(is_active::int) filter (where k = {k})" for k in ks)}
+        from m group by cohort order by cohort""").fetchall()
+    overall = con.execute(f"""
+        with a as (select advisor_id, activated_date from marts.dim_advisors
+                   where activated_date between date '2024-10-01' and date '2026-06-30'),
+        m as (select f.is_active, date_diff('month', date_trunc('month', a.activated_date), f.month_start) as k
+              from marts.fct_advisor_monthly_activity f join a using (advisor_id))
+        select {", ".join(f"avg(is_active::int) filter (where k = {k})" for k in ks)} from m""").fetchone()
+    funnel = con.execute("""
+        select sum(contracted_seats), sum(roster_advisors), sum(activated_advisors), sum(active_advisors)
+        from marts.metrics_firm_monthly where month_start = date '2026-09-01'""").fetchone()
+    segments = con.execute("""
+        select f.segment, median(a.days_to_activate), avg(a.has_activated::int), count(*)
+        from marts.dim_advisors a join marts.dim_firms f using (firm_id)
+        where a.departed_date is null group by 1 order by 2""").fetchall()
+
+    def cell(v):
+        if v is None:
+            return '<td class="num"></td>'
+        alpha = 0.12 + 0.6 * max(0, min(1, (v - 0.3) / 0.65))
+        return (f'<td class="num" style="background:color-mix(in srgb, var(--accent) {alpha*100:.0f}%, transparent)">'
+                f'{v*100:.0f}%</td>')
+    head = "".join(f'<th class="num">Month {k}</th>' for k in ks)
+    rows = "".join(f"<tr><td>{c}</td><td class='num'>{n}</td>{''.join(cell(v) for v in vals)}</tr>"
+                   for c, n, *vals in cohorts)
+    rows += f"<tr><td><b>All cohorts</b></td><td></td>{''.join(cell(v) for v in overall)}</tr>"
+
+    seats, roster, activated, active = funnel
+    insights = []
+    if overall[0] and overall[ks.index(6)]:
+        insights.append(f"New advisors start strong — {pct(overall[0])} are active in their first month — then settle to "
+                        f"{pct(overall[ks.index(6)])} by month 6. The first 90 days are when adoption programs pay off most.")
+    insights.append(f"In Sep 2026, {num(active)} of {num(seats)} contracted seats were in active use ({pct(active / seats)}). "
+                    f"{num(roster - activated)} advisors on rosters have never activated — the cheapest adoption win available.")
+    if segments and segments[-1][1] - segments[0][1] >= 7:
+        insights.append(f"<b>{html.escape(segments[0][0])}</b> firms activate advisors fastest (median {segments[0][1]:.0f} days); "
+                        f"<b>{html.escape(segments[-1][0])}</b> slowest ({segments[-1][1]:.0f} days).")
+    elif segments:
+        insights.append(f"Time to activate is similar across segments (median {segments[0][1]:.0f}–{segments[-1][1]:.0f} days), "
+                        "so onboarding speed isn't where segments differ — ongoing engagement is.")
+
+    stages = [("Contracted seats", seats), ("Advisors on roster", roster), ("Activated", activated), ("Active this month", active)]
+    funnel_html = "".join(
+        f'<div style="margin:8px 0"><div class="note">{label} — <b>{num(v)}</b></div>'
+        f'<div style="height:18px;border-radius:4px;background:var(--accent);width:{100 * v / seats:.0f}%"></div></div>'
+        for label, v in stages)
+
+    body = f"""
+<h1>Adoption</h1>
+<p class="sub">All clients · are advisors using what their firms pay for, and do they stick with it?</p>
+<h2>Key takeaways</h2>
+<div class="card"><ul class="insights">{''.join(f'<li>{i}</li>' for i in insights)}</ul></div>
+<h2>Seat funnel — September 2026</h2>
+<div class="card">{funnel_html}</div>
+<h2>Cohort retention</h2>
+<div class="card" style="overflow-x:auto"><table><tr><th>Activated in</th><th class="num">Advisors</th>{head}</tr>{rows}</table>
+<p class="note">Share of each activation cohort active N months after activating. Read across a row to see a cohort settle;
+read down a column to compare cohorts. Blank cells haven't happened yet.</p></div>
+<h2>Time to activate</h2>
+<div class="card">{table(["Segment", "Median days to activate", "Activated", "Current advisors"], segments,
+    [("", html.escape), ("num", lambda v: f"{v:.0f}"), ("num", pct), ("num", num)])}</div>"""
+    (out / "adoption.html").write_text(page("Adoption", body))
+    print("  adoption.html")
+
+
 def build_compliance(con, out):
     monthly = con.execute("""
         select strftime(month_start, '%b %Y'), sum(manual_reviews), sum(auto_approvals),
@@ -444,6 +522,7 @@ Click a client for its business review.</p>"""
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(page("Quillmark — Client Portfolio", body))
     print(f"  index.html  ({len(rows)} clients)")
+    build_adoption(con, out)
     build_content(con, out)
     build_compliance(con, out)
 

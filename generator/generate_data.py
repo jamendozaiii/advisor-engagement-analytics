@@ -258,12 +258,17 @@ def gen_advisors(firms: pd.DataFrame, contracts: pd.DataFrame,
     return adv
 
 
-def engaged_prob(activity: np.ndarray, traj: np.ndarray, month_index: int) -> np.ndarray:
+def engaged_prob(activity: np.ndarray, traj: np.ndarray, month_index: int,
+                 activated: np.ndarray, month: date) -> np.ndarray:
     """Chance an activated advisor is active in a given month. Depends on the
-    advisor's own propensity and on the firm's adoption trajectory."""
+    advisor's own propensity, the firm's adoption trajectory, and tenure:
+    new advisors start keen, then settle to a lower plateau (the classic
+    cohort-retention curve)."""
     base = 0.45 + 0.2 * np.minimum(activity, 1.5) / 1.5
     factor = np.array([trajectory_factor(t, month_index) for t in traj])
-    return np.clip(base * factor, 0.05, 0.95)
+    tenure = np.array([(month - d).days / 30.4 for d in activated])
+    novelty = 0.78 + 0.45 * np.exp(-np.maximum(tenure, 0) / 3.0)   # ~1.23 at start -> 0.78 plateau
+    return np.clip(base * factor * novelty, 0.05, 0.95)
 
 
 def gen_campaigns(firms: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
@@ -340,7 +345,7 @@ def gen_posts_and_reviews(firms, advisors, campaigns, content, rng):
             continue
         seasonal = 1.15 if m.month in (1, 2, 3, 11, 12) else 1.0  # tax/year-end
         traj = firm_traj.reindex(active.account_id).values
-        engaged = rng.random(len(active)) < engaged_prob(active._activity.values, traj, m_i)
+        engaged = rng.random(len(active)) < engaged_prob(active._activity.values, traj, m_i, active.platform_activated_date.values, m)
         counts = engaged * np.maximum(1, rng.poisson(active._activity.values * 2.5 * seasonal))
         n = counts.sum()
         if n == 0:
@@ -477,7 +482,7 @@ def gen_messages(firms, advisors, rng):
         a = adv[(adv.platform_activated_date <= m_end)
                 & (adv.departed_date.isna() | (adv.departed_date >= m))]
         traj = firm_traj.reindex(a.account_id).values
-        engaged = rng.random(len(a)) < engaged_prob(a._activity.values, traj, m_i)
+        engaged = rng.random(len(a)) < engaged_prob(a._activity.values, traj, m_i, a.platform_activated_date.values, m)
         counts = engaged * np.maximum(1, rng.poisson(a._activity.values * 2.2))
         idx = np.repeat(np.arange(len(a)), counts)
         k = len(idx)
