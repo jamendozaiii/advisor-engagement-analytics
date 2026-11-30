@@ -1,0 +1,17 @@
+# Example Snowflake profile. See docs/porting-to-snowflake.md.
+# Copy the `snowflake` output into profiles.yml (or ~/.dbt/profiles.yml) and
+# run with: dbt build --target snowflake
+# Credentials come from environment variables; never commit them.
+quillmark:
+  target: dev
+  outputs:
+    snowflake:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"      # e.g. abc12345.us-east-1
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"     # or key-pair auth (recommended)
+      role: TRANSFORMER
+      warehouse: TRANSFORMING
+      database: QUILLMARK
+      schema: dev
+      threads: 8

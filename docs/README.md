@@ -10,6 +10,7 @@ This is the deep-dive path. The [main README](../README.md) is the plain-English
 | [Data model](data-model.md) | Star schema, grains, and the tests that protect them |
 | [Live dbt docs & lineage graph](https://jamendozaiii.github.io/advisor-engagement-analytics/dbt-docs/) | Every model, column and test, browsable; click the lineage icon to see the full DAG |
 | [BI extracts & Tableau guide](tableau-guide.md) | Downloadable governed data and a step-by-step Tableau Public build |
+| [Porting to Snowflake](porting-to-snowflake.md) | How the project moves to a cloud warehouse with no model changes |
 | [Design decisions](design-decisions.md) | The choices behind the build and their trade-offs |
 
 ## Run it yourself

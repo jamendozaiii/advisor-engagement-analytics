@@ -22,7 +22,7 @@ reports/export_bi_extracts.py BI-ready CSVs                        -> site/data/
 - **Internal accounts** are excluded in `dim_firms`; facts inner-join through it.
 - **Contract seats** come from the SCD2 `dim_firm_contracts`, the version in effect at month end.
 - Report text (takeaways) must be computed from the data and conditional, never hard-coded claims.
-- The one adapter-specific SQL is `generate_series` in `int_advisor_months` and the time spine.
+- Keep SQL portable: use `dbt.datediff`/`dbt.dateadd`, `count_if`, no `FILTER` clauses. Warehouse-specific SQL goes only in dispatched macros (`macros/spines.sql`, `macros/clean.sql`) — see `docs/porting-to-snowflake.md`.
 
 ## Conventions
 - dbt tests use the `arguments:` syntax; ratios get the `is_proportion` generic test.

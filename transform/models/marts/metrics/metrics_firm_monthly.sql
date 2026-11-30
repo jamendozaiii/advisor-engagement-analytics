@@ -18,8 +18,8 @@ adoption as (
         firm_id,
         month_start,
         count(*)                                        as roster_advisors,
-        count(*) filter (where is_activated)            as activated_advisors,
-        count(*) filter (where is_active)               as active_advisors
+        count_if(is_activated)            as activated_advisors,
+        count_if(is_active)               as active_advisors
     from {{ ref('fct_advisor_monthly_activity') }}
     group by all
 ),
@@ -29,8 +29,8 @@ content as (   -- by month published
         firm_id,
         cast(date_trunc('month', published_at) as date) as month_start,
         count(*)                                        as posts_published,
-        count(*) filter (where content_source <> 'Advisor-original') as library_posts_published,
-        count(*) filter (where is_campaign_post)        as campaign_posts_published,
+        count_if(content_source <> 'Advisor-original') as library_posts_published,
+        count_if(is_campaign_post)        as campaign_posts_published,
         sum(impressions)                                as impressions,
         sum(clicks)                                     as clicks,
         sum(reactions + comments + shares)              as engagements
@@ -44,12 +44,12 @@ compliance as (   -- by month decided
         firm_id,
         cast(date_trunc('month', reviewed_at) as date)  as month_start,
         count(*)                                        as reviews_decided,
-        count(*) filter (where review_type = 'auto')    as auto_approvals,
-        count(*) filter (where review_type = 'manual')  as manual_reviews,
-        count(*) filter (where is_within_sla)           as manual_reviews_within_sla,
-        count(*) filter (where review_type = 'manual' and review_decision = 'rejected')           as manual_rejections,
-        count(*) filter (where review_type = 'manual' and review_decision = 'returned_for_edits') as manual_returns,
-        median(review_turnaround_hours) filter (where review_type = 'manual')                     as median_manual_turnaround_hours
+        count_if(review_type = 'auto')    as auto_approvals,
+        count_if(review_type = 'manual')  as manual_reviews,
+        count_if(is_within_sla)           as manual_reviews_within_sla,
+        count_if(review_type = 'manual' and review_decision = 'rejected')           as manual_rejections,
+        count_if(review_type = 'manual' and review_decision = 'returned_for_edits') as manual_returns,
+        median(case when review_type = 'manual' then review_turnaround_hours end)                     as median_manual_turnaround_hours
     from {{ ref('fct_posts') }}
     where reviewed_at is not null
     group by all
@@ -60,7 +60,7 @@ messages as (
         a.firm_id,
         cast(date_trunc('month', m.sent_at) as date)    as month_start,
         count(*)                                        as client_messages,
-        count(*) filter (where m.is_flagged)            as client_messages_flagged
+        count_if(m.is_flagged)            as client_messages_flagged
     from {{ ref('stg_platform__client_messages') }} m
     inner join {{ ref('dim_advisors') }} a on a.advisor_id = m.advisor_id
     group by all
@@ -71,8 +71,8 @@ outcomes as (
         a.firm_id,
         cast(date_trunc('month', l.created_at) as date) as month_start,
         count(*)                                        as leads,
-        count(*) filter (where l.meeting_booked)        as meetings_booked,
-        count(*) filter (where l.became_client)         as new_clients
+        count_if(l.meeting_booked)        as meetings_booked,
+        count_if(l.became_client)         as new_clients
     from {{ ref('stg_platform__leads') }} l
     inner join {{ ref('dim_advisors') }} a on a.advisor_id = l.advisor_id
     group by all

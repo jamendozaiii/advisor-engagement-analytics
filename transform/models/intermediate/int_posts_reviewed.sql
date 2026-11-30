@@ -38,10 +38,10 @@ select
     r.is_pending,
     r.submitted_at,
     r.reviewed_at,
-    date_diff('second', r.submitted_at, r.reviewed_at) / 3600.0 as review_turnaround_hours,
+    {{ dbt.datediff('r.submitted_at', 'r.reviewed_at', 'second') }} / 3600.0 as review_turnaround_hours,
     case
         when r.review_type = 'manual' and not r.is_pending
-        then date_diff('second', r.submitted_at, r.reviewed_at) / 3600.0 <= {{ var('review_sla_hours') }}
+        then {{ dbt.datediff('r.submitted_at', 'r.reviewed_at', 'second') }} / 3600.0 <= {{ var('review_sla_hours') }}
     end                                                   as is_within_sla,
 
     coalesce(m.impressions, 0)                            as impressions,

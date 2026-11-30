@@ -53,7 +53,7 @@ Each decision below is written as the problem, the choice, and the trade-off. Th
 ### 9. Tools chosen so anyone can run it
 
 **Choice.** DuckDB, dbt Core, Python and GitHub Actions are free, and `make all` rebuilds everything from scratch in about a minute.
-**At scale.** The dbt models port to Snowflake, BigQuery or Databricks with a profile change. The one adapter-specific line is the month spine in `int_advisor_months` (DuckDB's `generate_series`), which is flagged in the code. Reporting would move to a BI tool (Tableau, Power BI, Looker) reading the same governed metrics table.
+**At scale.** The models use dbt's cross-database macros and portable functions; the only warehouse-specific SQL (calendar spines, timestamp parsing) is isolated in dispatched macros with Snowflake versions. See [Porting to Snowflake](porting-to-snowflake.md). Reporting would move to a BI tool (Tableau, Power BI, Looker) reading the same governed metrics table.
 
 ---
 

@@ -31,7 +31,7 @@ flowchart LR
 
 | Need | Choice | Why | At a larger company |
 |---|---|---|---|
-| Warehouse | DuckDB | Free, runs in a single file, anyone can clone and run it | Snowflake, BigQuery, Databricks — dbt models port with a profile change |
+| Warehouse | DuckDB | Free, runs in a single file, anyone can clone and run it | Snowflake: warehouse-specific SQL is isolated in macros ([porting guide](porting-to-snowflake.md)) |
 | Transformation | dbt Core | Industry standard for SQL-based modeling, testing and docs | Same (dbt Cloud or Core) |
 | Load | Python | Simple and transparent for file sources | Fivetran, Airbyte, dlt |
 | Orchestration | GitHub Actions | Free scheduled runs and CI for a public repo | Airflow, Dagster, dbt Cloud jobs |

@@ -55,6 +55,6 @@ from {{ ref('int_posts_reviewed') }} p
 inner join {{ ref('dim_advisors') }} a on a.advisor_id = p.advisor_id
 {% if is_incremental() %}
 where p.created_at >= (
-    select max(created_at) - interval {{ lookback_days }} day from {{ this }}
+    select {{ dbt.dateadd('day', -lookback_days, 'max(created_at)') }} from {{ this }}
 )
 {% endif %}

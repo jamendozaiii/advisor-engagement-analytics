@@ -2,17 +2,9 @@
   One row per advisor per month they were on a firm's roster.
   This grain powers every adoption metric (activated, active, seat utilisation).
 
-  Note: generate_series is DuckDB/Postgres syntax. On Snowflake this would be
-  a date-spine model (e.g. dbt_utils.date_spine) — the only adapter-specific
-  line in the project.
 #}
 with months as (
-    select cast(month_start as date) as month_start
-    from generate_series(
-        date '{{ var("window_start") }}',
-        date '{{ var("window_end") }}',
-        interval 1 month
-    ) as t(month_start)
+    {{ month_spine(var('window_start'), var('window_end')) }}
 ),
 
 advisors as (
@@ -48,7 +40,7 @@ messages as (
     select
         advisor_id,
         cast(date_trunc('month', sent_at) as date)                  as month_start,
-        count(*) filter (where direction = 'outbound')              as messages_sent
+        count_if(direction = 'outbound')              as messages_sent
     from {{ ref('stg_platform__client_messages') }}
     group by all
 )
