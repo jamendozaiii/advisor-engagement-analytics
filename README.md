@@ -47,7 +47,7 @@ Source systems  ──►  Load  ──►  Warehouse  ──►  Transform & te
 | dbt staging, marts and tests (89 automated checks) | ✅ Done |
 | Governed metrics layer | ✅ Done |
 | Dashboards & business review report | 🔜 Planned |
-| Automated runs (CI) | 🔜 Planned |
+| Automated runs (CI on every push) | ✅ Done |
 
 ---
 

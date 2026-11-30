@@ -1,0 +1,37 @@
+name: Build & test pipeline
+
+# Runs the whole pipeline end to end — generate, load, transform, test —
+# on every push and pull request, plus weekly to catch dependency drift.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays 06:17 UTC
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate synthetic source data
+        run: make data
+
+      - name: Load raw data into DuckDB
+        run: make load
+
+      - name: dbt build (models + all data tests)
+        run: make transform
+
+      - name: Check source freshness
+        run: cd transform && dbt source freshness --profiles-dir .
