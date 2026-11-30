@@ -57,4 +57,4 @@ Architecture, data model, design decisions and how to run it yourself: **[docs/]
 
 ### About me
 
-*[Your name] — data analyst with experience building client business reviews and compliance/adoption reporting for financial-services firms. [LinkedIn link]*
+**John Mendoza** — data analyst with experience building client business reviews and compliance/adoption reporting for financial-services firms. [LinkedIn](https://www.linkedin.com/in/mendoza-johnalmario/)
