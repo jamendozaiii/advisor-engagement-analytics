@@ -22,13 +22,15 @@ Every number on those pages comes from **one set of governed metric definitions*
 
 ## Dashboards
 
-*🚧 In progress — screenshots and a live link will appear here.*
+**▶ [Open the live client portfolio](https://jamendozaiii.github.io/advisor-engagement-analytics/)**: every client's year-over-year health with a renewal-risk flag. Click any client for its **Business Review**: KPI tiles, adoption trend, content and compliance breakdowns, and plain-English takeaways.
+
+*Screenshots coming soon.*
 
 ## Skills demonstrated
 
 **Analytics:** KPI design · business reviews · adoption, content and compliance analytics · data storytelling
 **Engineering:** SQL · Python · dbt · data modeling (star schema, slowly changing dimensions) · ELT pipelines · data testing · CI/CD
-**Tools:** dbt Core · DuckDB · Python · GitHub Actions
+**Tools:** dbt Core · DuckDB · Python · GitHub Actions · GitHub Pages
 
 ## How it works (in one picture)
 
@@ -46,7 +48,7 @@ Source systems  ──►  Load  ──►  Warehouse  ──►  Transform & te
 | Load into warehouse | ✅ Done |
 | dbt staging, marts and tests (89 automated checks) | ✅ Done |
 | Governed metrics layer | ✅ Done |
-| Dashboards & business review report | 🔜 Planned |
+| Client portfolio + business review reports (live site) | ✅ Done |
 | Automated runs (CI on every push) | ✅ Done |
 
 ---

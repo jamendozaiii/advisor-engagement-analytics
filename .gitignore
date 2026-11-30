@@ -1,6 +1,7 @@
 # Generated data — reproducible from the seeded generator
 data/
 warehouse/
+site/
 
 # Python
 __pycache__/

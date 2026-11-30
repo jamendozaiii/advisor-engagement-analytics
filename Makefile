@@ -1,4 +1,4 @@
-.PHONY: data load transform docs all clean
+.PHONY: data load transform site docs all clean
 
 data:   ## Generate synthetic source exports into data/raw/
 	python generator/generate_data.py --out data/raw --seed 42
@@ -12,7 +12,10 @@ transform:  ## Build and test all dbt models
 docs:   ## Generate and serve dbt documentation (lineage graph)
 	cd transform && dbt docs generate --profiles-dir . && dbt docs serve --profiles-dir .
 
-all: data load transform
+site:   ## Build the static report site into site/
+	python reports/build_site.py --warehouse warehouse/quillmark.duckdb --out site
+
+all: data load transform site
 
 clean:
-	rm -rf data warehouse transform/target transform/logs
+	rm -rf data warehouse site transform/target transform/logs
