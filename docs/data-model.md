@@ -36,7 +36,7 @@ erDiagram
 
 ## Tests that protect the model
 
-75 automated checks run on every build, including:
+89 automated checks run on every build, including:
 
 | Test | What it catches |
 |---|---|

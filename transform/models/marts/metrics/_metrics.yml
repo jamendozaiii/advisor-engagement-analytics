@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: metrics_firm_monthly
+    description: >
+      Governed metrics, one row per client firm per month. Implements
+      docs/metric-dictionary.md exactly. Ratios are provided for convenience;
+      for any period longer than a month, sum the count columns and divide.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "firm_id || '|' || month_start"
+    columns:
+      - name: activation_rate
+        description: activated_advisors ÷ roster_advisors
+        data_tests: [is_proportion]
+      - name: active_rate
+        description: active_advisors ÷ activated_advisors
+        data_tests: [is_proportion]
+      - name: seat_utilisation
+        description: active_advisors ÷ contracted_seats (seats in effect at month end)
+        data_tests: [is_proportion]
+      - name: engagement_rate
+        description: (reactions + comments + shares) ÷ impressions
+        data_tests: [is_proportion]
+      - name: click_through_rate
+        description: clicks ÷ impressions
+        data_tests: [is_proportion]
+      - name: library_share
+        description: posts using library or firm-curated content ÷ posts published
+        data_tests: [is_proportion]
+      - name: auto_approval_share
+        description: auto-approved reviews ÷ reviews decided
+        data_tests: [is_proportion]
+      - name: within_sla_rate
+        description: manual reviews decided within the SLA ÷ manual reviews
+        data_tests: [is_proportion]
+      - name: rejection_rate
+        description: rejected ÷ manual reviews
+        data_tests: [is_proportion]
+      - name: returned_for_edits_rate
+        description: returned for edits ÷ manual reviews
+        data_tests: [is_proportion]
+      - name: messages_flagged_rate
+        description: lexicon-flagged client messages ÷ client messages
+        data_tests: [is_proportion]
+      - name: lead_to_client_rate
+        description: leads that became clients ÷ leads
+        data_tests: [is_proportion]

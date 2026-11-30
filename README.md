@@ -44,8 +44,8 @@ Source systems  ──►  Load  ──►  Warehouse  ──►  Transform & te
 |---|---|
 | Synthetic source data (with real-world messiness) | ✅ Done |
 | Load into warehouse | ✅ Done |
-| dbt staging, marts and tests (75 automated checks) | ✅ Done |
-| Governed metrics layer | 🚧 Next |
+| dbt staging, marts and tests (89 automated checks) | ✅ Done |
+| Governed metrics layer | ✅ Done |
 | Dashboards & business review report | 🔜 Planned |
 | Automated runs (CI) | 🔜 Planned |
 

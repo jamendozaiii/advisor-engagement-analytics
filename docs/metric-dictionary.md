@@ -1,6 +1,8 @@
 # Metric dictionary
 
-**Status: draft.** These definitions will be implemented once, in the dbt semantic layer, and every dashboard will use them. If a number on any page disagrees with this dictionary, the dashboard is wrong, not the definition.
+These definitions are implemented **once**, in [`metrics_firm_monthly`](../transform/models/marts/metrics/metrics_firm_monthly.sql) (one row per firm per month), and every report reads from that table. If a number on any page disagrees with this dictionary, the report is wrong, not the definition.
+
+**Rule for longer periods:** never average monthly ratios. The table stores the counts behind every ratio, so a quarter's seat utilisation is `sum(active_advisors) ÷ sum(contracted_seats)`, not the average of three monthly percentages. Every ratio is also tested to stay between 0 and 1.
 
 Conventions:
 - All metrics exclude the internal QA account.
@@ -28,7 +30,7 @@ Conventions:
 | **Engagement rate** | (reactions + comments + shares) ÷ impressions | Content resonance |
 | **Click-through rate (CTR)** | Clicks ÷ impressions | Audience action |
 | **Library share** | Posts using library or firm-curated content ÷ all posts | How much the content library drives activity |
-| **Campaign participation** | Posts tagged to a live campaign ÷ posts published during campaign windows | Campaign reach across the advisor base |
+| **Campaign participation** | Posts tagged to a live campaign ÷ posts published during campaign windows | Campaign reach across the advisor base *(planned)* |
 
 ## Compliance
 
