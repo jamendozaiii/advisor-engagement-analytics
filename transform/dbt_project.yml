@@ -29,3 +29,6 @@ models:
     marts:
       +materialized: table
       +schema: marts
+    semantic:
+      +materialized: table
+      +schema: marts

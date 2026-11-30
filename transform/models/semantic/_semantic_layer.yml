@@ -1,0 +1,264 @@
+version: 2
+
+# dbt Semantic Layer (MetricFlow)
+# ---------------------------------------------------------------------------
+# The same governed definitions as docs/metric-dictionary.md, expressed so
+# that BI tools and AI assistants can ask for a metric *by name*
+# ("seat_utilisation by segment by quarter") instead of writing SQL.
+# MetricFlow generates the joins and aggregations, so the definition can't
+# drift from one consumer to the next.
+#
+# Try it:  mf query --metrics seat_utilisation --group-by metric_time__quarter
+
+models:
+  - name: metricflow_time_spine
+    description: Daily date spine for MetricFlow.
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+
+semantic_models:
+  - name: posts
+    description: Every post submitted by a client-firm advisor, with its compliance review and engagement.
+    model: ref('fct_posts')
+    defaults:
+      agg_time_dimension: created_date
+    entities:
+      - name: post
+        type: primary
+        expr: post_id
+      - name: advisor
+        type: foreign
+        expr: advisor_id
+      - name: firm
+        type: foreign
+        expr: firm_id
+    dimensions:
+      - name: created_date
+        type: time
+        type_params: {time_granularity: day}
+      - name: published_date
+        type: time
+        expr: cast(published_at as date)
+        type_params: {time_granularity: day}
+      - name: reviewed_date
+        type: time
+        expr: cast(reviewed_at as date)
+        type_params: {time_granularity: day}
+      - name: channel
+        type: categorical
+      - name: content_source
+        type: categorical
+      - name: content_theme
+        type: categorical
+      - name: review_type
+        type: categorical
+      - name: review_decision
+        type: categorical
+      - name: is_campaign_post
+        type: categorical
+    measures:
+      - name: posts_submitted
+        agg: count
+        expr: post_id
+      - name: posts_published
+        agg: sum
+        agg_time_dimension: published_date
+        expr: "case when published_at is not null then 1 else 0 end"
+      - name: impressions
+        agg: sum
+        agg_time_dimension: published_date
+      - name: clicks
+        agg: sum
+        agg_time_dimension: published_date
+      - name: engagements
+        agg: sum
+        agg_time_dimension: published_date
+        expr: reactions + comments + shares
+      - name: manual_reviews
+        agg: sum
+        agg_time_dimension: reviewed_date
+        expr: "case when review_type = 'manual' and not is_review_pending then 1 else 0 end"
+      - name: manual_reviews_within_sla
+        agg: sum
+        agg_time_dimension: reviewed_date
+        expr: "case when is_within_sla then 1 else 0 end"
+      - name: manual_turnaround_hours_median
+        agg: median
+        agg_time_dimension: reviewed_date
+        expr: "case when review_type = 'manual' then review_turnaround_hours end"
+
+  - name: advisor_months
+    description: One row per advisor per month on a client roster.
+    model: ref('fct_advisor_monthly_activity')
+    defaults:
+      agg_time_dimension: activity_month
+    entities:
+      - name: advisor_month
+        type: primary
+        expr: "advisor_id || '|' || cast(month_start as varchar)"
+      - name: advisor
+        type: foreign
+        expr: advisor_id
+      - name: firm
+        type: foreign
+        expr: firm_id
+    dimensions:
+      - name: activity_month
+        type: time
+        expr: month_start
+        type_params: {time_granularity: month}
+    measures:
+      - name: roster_advisor_months
+        agg: count
+        expr: advisor_id
+      - name: activated_advisor_months
+        agg: sum
+        expr: "case when is_activated then 1 else 0 end"
+      - name: active_advisor_months
+        agg: sum
+        expr: "case when is_active then 1 else 0 end"
+
+  - name: firm_seats
+    description: Contracted seats in effect per firm per month.
+    model: ref('fct_firm_monthly_seats')
+    defaults:
+      agg_time_dimension: seat_month
+    entities:
+      - name: firm_month
+        type: primary
+        expr: "firm_id || '|' || cast(month_start as varchar)"
+      - name: firm
+        type: foreign
+        expr: firm_id
+    dimensions:
+      - name: seat_month
+        type: time
+        expr: month_start
+        type_params: {time_granularity: month}
+      - name: contract_tier
+        type: categorical
+        expr: tier
+    measures:
+      - name: contracted_seat_months
+        agg: sum
+        expr: contracted_seats
+
+  - name: firms
+    description: Client firms.
+    model: ref('dim_firms')
+    entities:
+      - name: firm
+        type: primary
+        expr: firm_id
+    dimensions:
+      - name: segment
+        type: categorical
+      - name: firm_name
+        type: categorical
+      - name: hq_region
+        type: categorical
+
+metrics:
+  # ---- Adoption -----------------------------------------------------------
+  - name: active_advisor_months
+    label: Active advisors (advisor-months)
+    description: Activated advisors who posted or messaged a client in the month, summed over months.
+    type: simple
+    type_params: {measure: active_advisor_months}
+
+  - name: activation_rate
+    label: Activation rate
+    description: Activated advisors ÷ advisors on roster.
+    type: ratio
+    type_params:
+      numerator: activated_advisor_months
+      denominator: roster_advisor_months
+
+  - name: active_rate
+    label: Active rate
+    description: Active advisors ÷ activated advisors.
+    type: ratio
+    type_params:
+      numerator: active_advisor_months
+      denominator: activated_advisor_months
+
+  - name: seat_utilisation
+    label: Seat utilisation
+    description: Active advisors ÷ contracted seats in effect (both summed over months, then divided).
+    type: ratio
+    type_params:
+      numerator: active_advisor_months
+      denominator: contracted_seat_months
+
+  - name: activated_advisor_months
+    label: Activated advisors (advisor-months)
+    type: simple
+    type_params: {measure: activated_advisor_months}
+
+  - name: roster_advisor_months
+    label: Advisors on roster (advisor-months)
+    type: simple
+    type_params: {measure: roster_advisor_months}
+
+  - name: contracted_seat_months
+    label: Contracted seats (seat-months)
+    type: simple
+    type_params: {measure: contracted_seat_months}
+
+  # ---- Content & presence -------------------------------------------------
+  - name: posts_published
+    label: Posts published
+    type: simple
+    type_params: {measure: posts_published}
+
+  - name: impressions
+    label: Impressions
+    type: simple
+    type_params: {measure: impressions}
+
+  - name: engagements
+    label: Engagements
+    type: simple
+    type_params: {measure: engagements}
+
+  - name: clicks
+    label: Clicks
+    type: simple
+    type_params: {measure: clicks}
+
+  - name: engagement_rate
+    label: Engagement rate
+    description: (reactions + comments + shares) ÷ impressions.
+    type: ratio
+    type_params: {numerator: engagements, denominator: impressions}
+
+  - name: click_through_rate
+    label: Click-through rate
+    description: Clicks ÷ impressions.
+    type: ratio
+    type_params: {numerator: clicks, denominator: impressions}
+
+  # ---- Compliance ---------------------------------------------------------
+  - name: manual_reviews
+    label: Manual reviews decided
+    type: simple
+    type_params: {measure: manual_reviews}
+
+  - name: manual_reviews_within_sla
+    label: Manual reviews within SLA
+    type: simple
+    type_params: {measure: manual_reviews_within_sla}
+
+  - name: within_sla_rate
+    label: Within-SLA rate
+    description: Manual reviews decided within 24 hours ÷ manual reviews decided.
+    type: ratio
+    type_params: {numerator: manual_reviews_within_sla, denominator: manual_reviews}
+
+  - name: median_manual_turnaround_hours
+    label: Median manual review turnaround (hours)
+    type: simple
+    type_params: {measure: manual_turnaround_hours_median}

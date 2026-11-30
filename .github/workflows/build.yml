@@ -36,6 +36,9 @@ jobs:
       - name: Check source freshness
         run: cd transform && dbt source freshness --profiles-dir .
 
+      - name: Semantic layer — validate & reconcile with governed table
+        run: make semantic
+
       - name: Build report site + dbt docs (lineage)
         run: make site
 

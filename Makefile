@@ -1,4 +1,4 @@
-.PHONY: data load transform site docs all clean
+.PHONY: data load transform semantic site docs all clean
 
 data:   ## Generate synthetic source exports into data/raw/
 	python generator/generate_data.py --out data/raw --seed 42
@@ -12,12 +12,16 @@ transform:  ## Build and test all dbt models
 docs:   ## Generate and serve dbt documentation (lineage graph)
 	cd transform && dbt docs generate --profiles-dir . && dbt docs serve --profiles-dir .
 
+semantic:  ## Validate the dbt Semantic Layer and reconcile it with the governed metrics table
+	cd transform && DBT_PROFILES_DIR=. mf validate-configs
+	python pipelines/reconcile_semantic_layer.py
+
 site:   ## Build the static report site into site/
 	python reports/build_site.py --warehouse warehouse/quillmark.duckdb --out site
 	cd transform && dbt docs generate --profiles-dir . --static
 	mkdir -p site/dbt-docs && cp transform/target/static_index.html site/dbt-docs/index.html
 
-all: data load transform site
+all: data load transform semantic site
 
 clean:
 	rm -rf data warehouse site transform/target transform/logs

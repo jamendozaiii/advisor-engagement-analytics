@@ -57,8 +57,14 @@ Each decision below is written as the problem, the choice, and the trade-off. Th
 
 ---
 
+### 10. A semantic layer, reconciled against the governed table
+
+**Problem.** Dashboards read the governed table, but BI tools and AI assistants work best when they can ask for a metric *by name* ("seat utilisation by segment by quarter") instead of writing SQL that can drift.
+**Choice.** The same definitions are expressed in the [dbt Semantic Layer](../transform/models/semantic/_semantic_layer.yml) (MetricFlow). A [reconciliation check](../pipelines/reconcile_semantic_layer.py) runs in CI and fails the build if the semantic layer and the governed table ever disagree.
+**What it caught.** The first version counted compliance reviews by *submission* date; the dictionary says *decision* date. Quarterly SLA rates were off by up to 0.2 points, small enough that nobody would have noticed on a dashboard. The check flagged it, and both now attribute reviews to the decision date and posts to the publish date.
+
 ## What I'd do next
 
-- Move the metric definitions into the dbt Semantic Layer so BI tools and AI assistants query metrics by name instead of writing SQL.
+- Point a BI tool or an AI assistant at the semantic layer so people can ask questions in plain language, limited to governed metrics.
 - Make the posts model incremental (process only new rows) once volumes grow.
 - Add a predictive renewal-risk model once there's renewal outcome data.
